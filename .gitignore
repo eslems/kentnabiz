@@ -1,0 +1,8 @@
+data/*
+!data/belediye_sentetik_veri.csv
+!data/tekrar_etiketleri.csv
+.streamlit/secrets.toml
+__pycache__/
+*.xlsx
+.venv/
+.pytest_cache/
