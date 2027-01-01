@@ -31,6 +31,7 @@ st.set_page_config(page_title="KentNabız", page_icon="💓", layout="wide")
 
 YAZI = "Sora, 'Segoe UI', 'Source Sans Pro', Arial, sans-serif"
 KOYU, YESIL, MERCAN, SOLUK = "#0B2F3A", "#0F766E", "#C8432A", "#B9C8C6"
+PANEL_YUKSEKLIK = 520  # Genel Bakış'ta grafik ve öncelik listesi aynı boyda
 NABIZ = "0,22 70,22 85,8 100,36 118,2 134,30 146,22 300,22"
 
 st.markdown("""<style>
@@ -50,12 +51,14 @@ header[data-testid="stHeader"] {background:transparent}
   animation:ciz 1.8s ease-out}
 @keyframes ciz {from {clip-path:inset(-10% 100% -10% 0)} to {clip-path:inset(-10% 0 -10% 0)}}
 .kartlar {display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin:8px 0 16px}
-.kart {background:#fff; border-radius:16px; padding:16px 18px; box-shadow:0 2px 10px rgba(11,47,58,.06)}
+.kart {background:#fff; border-radius:12px; padding:16px 18px; box-shadow:0 2px 10px rgba(11,47,58,.06)}
 .kart span {font-size:.8rem; color:#4A6070}
 .kart b {display:block; font-size:1.7rem; color:#0B2F3A; font-variant-numeric:tabular-nums}
 .kart.vurgu {background:#0F766E} .kart.vurgu span {color:#DDF1EE} .kart.vurgu b {color:#fff}
 .kart.uyari b {color:#C8432A}
-.oncelik {background:#fff; border-radius:16px; padding:6px 20px; box-shadow:0 2px 10px rgba(11,47,58,.06)}
+.oncelik {background:#fff; border-radius:12px; padding:14px 20px 6px; box-shadow:0 2px 10px rgba(11,47,58,.06);
+  min-height:520px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between}
+.stApp .oncelik h3 {font-size:1rem; margin:0; padding:0 0 4px}
 .satir {display:grid; grid-template-columns:1fr auto; gap:4px 16px; padding:14px 0; border-bottom:1px solid #E3ECEA}
 .satir:last-child {border:0}
 .satir b {color:#0B2F3A} .satir span {color:#4A6070; font-size:.85rem}
@@ -65,12 +68,12 @@ header[data-testid="stHeader"] {background:transparent}
 .stApp p.cumle {font-size:1.35rem; line-height:1.5; color:#0B2F3A; font-weight:600; margin:14px 0 6px; max-width:none}
 .cumle em {font-style:normal; color:#C8432A}
 .stTabs [role="tablist"] {gap:8px; border:0}
-.stTabs [role="tab"] {background:#fff; border-radius:999px; padding:6px 20px}
-.stTabs [role="tab"][aria-selected="true"] {background:#0B2F3A}
+.stTabs [role="tab"] {background:#fff; border:1px solid #C5D3D0; border-radius:8px; padding:6px 18px}
+.stTabs [role="tab"][aria-selected="true"] {background:#0B2F3A; border-color:#0B2F3A}
 .stTabs [role="tab"][aria-selected="true"] p {color:#fff}
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"], .stTabs .react-aria-SelectionIndicator {display:none}
 [data-testid="stForm"] {background:#fff; border:0; border-radius:18px; box-shadow:0 2px 10px rgba(11,47,58,.07)}
-[data-testid="stPlotlyChart"] {border-radius:16px; overflow:hidden}
+[data-testid="stPlotlyChart"] {border-radius:12px; overflow:hidden}
 .stButton button, .stFormSubmitButton button, .stDownloadButton button {border-radius:999px; font-weight:600}
 button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {outline:3px solid #E3A008; outline-offset:2px}
 @media (max-width:640px) {
@@ -79,6 +82,7 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {outline:3
   .hero svg {height:48px}
   .kartlar {grid-template-columns:1fr 1fr; gap:10px}
   .kart {padding:12px 14px} .kart b {font-size:1.3rem}
+  .oncelik {min-height:0}
   .stApp p.cumle {font-size:1.1rem}
   .kart.vurgu {grid-column:1/-1}
 }
@@ -231,9 +235,10 @@ def grafik(fig, yukseklik=360):
 
 
 def ay_ekseni(fig, aylar):
-    """Ay adlarını Türkçe yazar, en fazla 8 etiket gösterir."""
-    aylar = sorted(pd.to_datetime(aylar).unique())
-    aylar = [pd.Timestamp(a) for a in aylar[::max(1, -(-len(aylar) // 8))]]
+    """Ay adlarını Türkçe yazar. Üç yıldan uzun veride yalnızca ocakları, kısa veride en fazla 6 etiket gösterir."""
+    aylar = [pd.Timestamp(a) for a in sorted(pd.to_datetime(aylar).unique())]
+    ocaklar = [a for a in aylar if a.month == 1]
+    aylar = ocaklar if len(ocaklar) >= 3 else aylar[::max(1, -(-len(aylar) // 6))]
     fig.update_xaxes(tickvals=aylar, ticktext=[f"{AYLAR[a.month - 1]} {a.year}" for a in aylar])
 
 
@@ -372,15 +377,15 @@ def sekme_genel(df, tum):
                      color_discrete_map={"Geri geldi": MERCAN, "Geri gelmedi": "#A9CFCA"},
                      category_orders={"Durum": ["Geri geldi", "Geri gelmedi"]}, labels={"size": "Şikayet", "Ay": ""})
         ay_ekseni(fig, d["Ay"])
-        grafik(fig, 440)
+        grafik(fig, PANEL_YUKSEKLIK)
     with sag:
-        st.subheader("Önce buraya bakın")
         ilk = t.groupby(["Mahalle", "Kategori"]).size().sort_values(ascending=False).head(5)
-        st.markdown('<div class="oncelik">' + "".join(
+        st.markdown('<div class="oncelik"><h3>Önce buraya bakın</h3>' + "".join(
             f'<div class="satir"><div><b>{html.escape(str(kat))}</b><br><span>{html.escape(str(mah))}</span></div>'
             f'<div class="sayi">{adet} tekrar</div><div class="cubuk"><i style="width:{100 * adet / ilk.iloc[0]:.0f}%"></i></div></div>'
             for (mah, kat), adet in ilk.items()) + "</div>", unsafe_allow_html=True)
-        st.caption("Kapatıldıktan sonra en çok geri gelen mahalle ve kategori ikilileri. Ayrıntılar Tekrarlayan Sorunlar sekmesinde.")
+    st.caption("Öncelik listesi: kapatıldıktan sonra en çok geri gelen mahalle ve kategori ikilileri. "
+               "Ayrıntılar Tekrarlayan Sorunlar sekmesinde.")
     hedef, plan = an.hazirlik_plani(tum)
     artan = plan[plan["Tahmin"] > plan["Son_3_Ay_Ort"] * 1.1] if len(plan) else plan
     if len(artan):
