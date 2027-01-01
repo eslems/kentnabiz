@@ -24,6 +24,8 @@ if hasattr(time, "tzset"):  # bulut sunucuları UTC çalışır
 KOK = Path(__file__).parent
 SENTETIK = KOK / "data" / "belediye_sentetik_veri.csv"
 KULLANICI = KOK / "data" / "kullanici_verisi.csv"
+# İnternette yayındayken yüklenen veri diske yazılmaz, yalnızca yükleyen ziyaretçinin oturumunda kalır
+YAYIN = os.getenv("KENTNABIZ_YAYIN") == "1" or Path("/mount/src").exists()  # ikincisi: Streamlit Cloud
 
 st.set_page_config(page_title="KentNabız", page_icon="💓", layout="wide")
 
@@ -176,8 +178,15 @@ def model_basarisi(df):
     return sf.basari(df)
 
 
+@st.cache_data(show_spinner=False, max_entries=4)
+def oturum_verisi(df):
+    return an.hazirla(df)
+
+
 def aktif_veri():
-    yol = KULLANICI if KULLANICI.exists() else SENTETIK
+    if YAYIN and "veri" in st.session_state:
+        return *oturum_verisi(st.session_state.veri), True
+    yol = KULLANICI if not YAYIN and KULLANICI.exists() else SENTETIK
     if not yol.exists():
         generate_data.kaydet()
     df, uyarilar = veri_yukle(str(yol), yol.stat().st_mtime_ns)
@@ -185,10 +194,24 @@ def aktif_veri():
 
 
 def veriyi_kaydet(df):
+    if YAYIN:
+        st.session_state.veri = df[an.SUTUNLAR].copy()
+        return
     KULLANICI.parent.mkdir(exist_ok=True)
     gecici = KULLANICI.with_suffix(".tmp")
     df[an.SUTUNLAR].to_csv(gecici, index=False, encoding="utf-8-sig", date_format="%Y-%m-%d %H:%M")
     gecici.replace(KULLANICI)
+
+
+def veriyi_sil():
+    st.session_state.pop("veri", None)
+    if not YAYIN:
+        KULLANICI.unlink(missing_ok=True)
+
+
+def tekrar_aciklamasi(t):
+    return (f"{tr_sayi(len(t))} tekrar şikayet, kapatılmış {tr_sayi(t['Onceki_Gorev_No'].nunique())} kayda bağlı. "
+            "Bir kapatmanın ardından birden fazla şikayet gelebilir; iyileşme oranında her kapatma bir kez sayılır.")
 
 
 def yeni_no(adet=1):
@@ -331,11 +354,12 @@ def sekme_genel(df, tum):
         st.markdown(f'<p class="cumle">Kapatılan şikayetlerin <em>%{tr_sayi(round(100 - oran, 1))} kadarı</em> '
                     f'{gun} gün içinde geri geldi.</p>', unsafe_allow_html=True)
     kartlar([("İyileşme oranı", "-" if oran is None else f"%{tr_sayi(oran)}", "vurgu"),
-             ("Geri gelen sorun", tr_sayi(len(t)), "uyari"), ("Toplam şikayet", tr_sayi(k["toplam"])),
+             ("Tekrar şikayet", tr_sayi(len(t)), "uyari"), ("Toplam şikayet", tr_sayi(k["toplam"])),
              ("Açık kayıt", tr_sayi(k["acik"])), ("Çözüm oranı", f"%{tr_sayi(k['cozum_orani'])}")])
     if t.empty:
         st.info("Kapatıldıktan sonra geri gelen şikayet bulunamadı.")
         return
+    st.caption(tekrar_aciklamasi(t))
     sol, sag = st.columns([1.35, 1])
     with sol:
         kapanis = df.set_index("Gorev_No")["Kapanis_Tarihi"].dropna()
@@ -380,7 +404,7 @@ def sekme_tekrar(df, tum):
     kartlar([("İyileşme oranı", "-" if oran is None else f"%{tr_sayi(oran)}"), ("Tespit edilen tekrar", tr_sayi(len(t))),
              ("İzlenen çözüm", tr_sayi(int(kat["Cozulen"].sum())) if len(kat) else 0)])
     st.caption("İyileşme oranı: izleme penceresi tamamen dolmuş çözümlerden, benzer şikayeti tekrar gelmeyenlerin "
-               "yüzdesi. Penceresi dolmayan kayıtlar hesaba katılmaz.")
+               "yüzdesi. Penceresi dolmayan kayıtlar hesaba katılmaz. " + tekrar_aciklamasi(t))
     if oran is None:
         st.info("Bu pencere için yeterince eski, kapatılmış kayıt yok.")
     else:
@@ -477,7 +501,8 @@ def sekme_veri(tum, kullanici_verisi):
         st.success(st.session_state.pop("mesaj"))
     st.subheader("Toplu yükleme")
     st.caption("CSV veya Excel. Zorunlu: şikayet metni. Zaman analizi için açılış tarihi de gerekir. "
-               "İsim ve telefon sütunları kaydedilmez.")
+               "İsim ve telefon sütunları kaydedilmez."
+               + (" Bu yayında dosyanız yalnızca sizin oturumunuzda tutulur; yine de kişisel veri yüklemeyin." if YAYIN else ""))
     dosya = st.file_uploader("Dosya seç", type=["csv", "xlsx"])
     mod = st.radio("Yükleme biçimi", ["Yalnızca bu dosyayı kullan", "Mevcut veriye ekle"], horizontal=True)
     if dosya and st.button("Yükle", type="primary"):
@@ -549,7 +574,7 @@ def sekme_veri(tum, kullanici_verisi):
     if kullanici_verisi:
         onay = st.checkbox("Yüklenen ve eklenen kayıtların silineceğini onaylıyorum")
         if st.button("Örnek (sentetik) veriye dön", disabled=not onay):
-            KULLANICI.unlink(missing_ok=True)
+            veriyi_sil()
             st.rerun()
 
 
@@ -599,8 +624,8 @@ if st.session_state.get("oturum_acik"):
         uygulama()
     except an.VeriHatasi as e:
         st.warning(str(e))
-        if KULLANICI.exists() and st.button("Örnek veriye dön"):
-            KULLANICI.unlink()
+        if (KULLANICI.exists() or "veri" in st.session_state) and st.button("Örnek veriye dön"):
+            veriyi_sil()
             st.rerun()
     except Exception:
         logging.exception("Beklenmeyen hata")

@@ -20,7 +20,8 @@ yerde benzer bir şikayet açılıp açılmadığına bakar ve her kategori içi
 ## Sonuçlar (Baton Rouge açık verisi, 22.767 şikayet)
 | Ölçüt | Sonuç |
 | --- | --- |
-| İyileşme oranı | %91,7 |
+| İyileşme oranı | %91,7 (20.920 kapatmanın 1.744'ünde sorun geri geldi) |
+| Tekrar şikayet | 2.049 (bir kapatmaya birden fazla tekrar bağlanabilir) |
 | Tekrar tespitinde kesinlik / duyarlılık | yaklaşık %88 / %84 |
 | Kategori tahmininde doğruluk (görülmemiş 4.554 kayıt) | %96,1 (hep en sık kategori: %22,7) |
 | Gelecek ay göstergesinin ortalama sapması | %31,7 (basit yöntem: %34,7) |
@@ -51,10 +52,11 @@ ortam değişkenlerini (Streamlit Cloud'da "Secrets", kök düzey anahtarlar) ke
 ## Yayınlama (Streamlit Community Cloud)
 1. Depoyu GitHub'a yükleyin ve share.streamlit.io adresinde GitHub hesabınızla oturum açın.
 2. Yeni uygulama oluşturun: depoyu seçin, ana dosya olarak `app.py` yazın.
-3. Gelişmiş ayarlarda Python 3.13 seçin ve "Secrets" alanına `KENTNABIZ_KULLANICI` ile `KENTNABIZ_SIFRE` ekleyin.
+3. Gelişmiş ayarlarda Python 3.13 seçin. Herkesin demo hesabıyla girmesini istemiyorsanız "Secrets" alanına
+   `KENTNABIZ_KULLANICI` ile `KENTNABIZ_SIFRE` ekleyin.
 
-Yayındaki uygulamada yüklenen veri bütün ziyaretçiler için ortaktır ve yeniden başlatmada silinebilir.
-Yayına yalnızca sentetik veya açık veri yükleyin.
+Yayındayken yüklenen veri diske yazılmaz, yalnızca yükleyen ziyaretçinin oturumunda kalır. Başka bir sunucuda
+aynı davranış için `KENTNABIZ_YAYIN=1` ortam değişkenini tanımlayın. Yayına yalnızca sentetik veya açık veri yükleyin.
 
 ## Gerçek veriyle test
     python adapt_real_data.py sikayetler.xlsx -o data/gercek_veri.csv
@@ -103,7 +105,7 @@ Açık veri örneği: `python indir_baton_rouge.py` (Windows'ta `gercek_veri_ind
   ve ifadeler elle yazıldığı için bu değerler iyimserdir. Gerçek veride eşiği yeniden ayarlayın.
 - Baton Rouge verisinde 310 aday çift okunarak (150 bulunan, 160 bulunmayan) varsayılan ayarda kesinlik yaklaşık %88
   (%95 aralık %83-92), duyarlılık yaklaşık %84 (%81-87) tahmin edildi. Duyarlılık yalnızca aynı kategoride, aynı sokakta
-  300 m içinde ve 30 gün içinde açılan kayıtlar arasındadır. Etiketleri tek değerlendirici verdi ve metin eşiği bu örneğe
+  300 m içinde ve 30 gün içinde açılan kayıtlar arasındadır. Etiketleri yapay zekâ asistanı verdi ve metin eşiği bu örneğe
   bakılarak seçildi; değerler bir miktar iyimser olabilir. Metinler İngilizcedir, Türkçe başarısını göstermez.
 - Veri tek bir CSV dosyasında tutulur; aynı anda çok kullanıcılı kayıt için veritabanı gerekir.
 

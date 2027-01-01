@@ -148,3 +148,22 @@ def test_kategori_onerisi():
     b = sf.basari(df)
     assert b["dogruluk"] > b["en_sik"]
     assert sf.egit(df.head(20)) is None
+
+
+def test_yayinda_veri_oturumda_kalir(monkeypatch):
+    monkeypatch.setenv("KENTNABIZ_YAYIN", "1")
+    dosya = Path(APP).parent / "data" / "kullanici_verisi.csv"
+    once = dosya.stat().st_mtime_ns if dosya.exists() else None
+
+    def giris():
+        at = AppTest.from_file(APP, default_timeout=120).run()
+        at.text_input[0].input("admin")
+        at.text_input[1].input("kentnabiz2026")
+        return at.button[0].click().run()
+
+    at = giris()
+    at.text_area[1].input("Gül Sokak'ta yolda büyük bir çukur var, araçlar zarar görüyor.")
+    next(b for b in at.button if b.label == "Kaydet").click().run()
+    assert not at.exception and at.success and any("güncellenen" in c.value for c in at.caption)
+    assert (dosya.stat().st_mtime_ns if dosya.exists() else None) == once  # diske yazılmadı
+    assert any("sentetik örnek veri" in c.value for c in giris().caption)  # başka ziyaretçi görmez
