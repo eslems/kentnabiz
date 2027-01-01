@@ -65,6 +65,16 @@ header[data-testid="stHeader"] {background:transparent}
 .satir .sayi {color:#C8432A; font-weight:800; font-size:1.05rem; text-align:right}
 .cubuk {grid-column:1/-1; height:6px; border-radius:6px; background:#E3ECEA}
 .cubuk i {display:block; height:6px; border-radius:6px; background:#C8432A}
+.cift {display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; margin:10px 0 18px}
+.kayit {background:#fff; border-radius:12px; padding:16px 20px; border-top:4px solid #0F766E;
+  box-shadow:0 2px 10px rgba(11,47,58,.06); overflow-wrap:anywhere}
+.kayit.geri {border-color:#C8432A}
+.kayit b {color:#0F766E; font-size:1rem} .kayit.geri b {color:#C8432A}
+.kayit span {display:block; color:#4A6070; font-size:.82rem; margin-top:2px}
+.stApp .kayit p {color:#0B2F3A; font-size:1rem; line-height:1.55; margin:12px 0 0}
+.ara {align-self:center; text-align:center; color:#4A6070; font-size:.82rem; min-width:120px}
+.ara b {display:block; color:#0B2F3A; font-size:1.25rem; font-variant-numeric:tabular-nums}
+.ara div + div {margin-top:10px}
 .stApp p.cumle {font-size:1.35rem; line-height:1.5; color:#0B2F3A; font-weight:600; margin:14px 0 6px; max-width:none}
 .cumle em {font-style:normal; color:#C8432A}
 .stTabs [role="tablist"] {gap:8px; border:0}
@@ -83,6 +93,8 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {outline:3
   .kartlar {grid-template-columns:1fr 1fr; gap:10px}
   .kart {padding:12px 14px} .kart b {font-size:1.3rem}
   .oncelik {min-height:0}
+  .cift {grid-template-columns:1fr}
+  .ara {display:flex; justify-content:space-around; gap:8px} .ara div + div {margin-top:0} .ara b {font-size:1.05rem}
   .stApp p.cumle {font-size:1.1rem}
   .kart.vurgu {grid-column:1/-1}
 }
@@ -93,6 +105,14 @@ button:focus-visible, [role="tab"]:focus-visible, input:focus-visible {outline:3
 HARITA_ZEMINI = "https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"
 AYLAR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 AYLAR_TAM = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+# (düğme, cümle): son örnek bilerek belirsizdir, modelin "emin değilim" dediğini gösterir
+ORNEKLER = {
+    "tr": [("Yol çukuru", "Yolun ortasında büyük bir çukur var, araçlar zarar görüyor."),
+           ("Aydınlatma", "Sokağımızdaki lamba üç gecedir yanmıyor."),
+           ("Belirsiz anlatım", "Evimizin önü çok kötü durumda, ilgilenin.")],
+    "en": [("Yol çukuru", "There is a big pothole in the road in front of my house."),
+           ("Aydınlatma", "The street light has been out for three nights."),
+           ("Belirsiz anlatım", "It has been like this for weeks, nobody came.")]}
 TABLO_ADLARI = {"Gorev_No": "Kayıt", "Kapanis_Tarihi": "Kapanış", "Sikayet_Metni": "Şikayet",
                 "Son_3_Ay_Ort": "Son 3 ay ortalaması", "Oneri": "Öneri", "Yogun_Aylar": "Yoğun aylar", "Zirve_Ayi": "Zirve ayı",
                 "Zirve_Kati": "Zirve (ortalamanın katı)", "Onceki_Gorev_No": "Önceki kayıt",
@@ -393,6 +413,65 @@ def sekme_genel(df, tum):
                 + ", ".join(artan["Kategori"].astype(str)) + ". Planlama göstergesidir, kesin tahmin değildir.")
 
 
+def kayit_karti(baslik_, kayit, sinif=""):
+    tarih = lambda z: "-" if pd.isna(z) else f"{z.day} {AYLAR_TAM[z.month - 1]} {z.year}"
+    metin = " ".join(str(kayit["Sikayet_Metni"]).split())
+    return (f'<div class="kayit {sinif}"><b>{baslik_}</b><span>Kayıt {html.escape(str(kayit["Gorev_No"]))}</span>'
+            f'<span>Açılış: {tarih(kayit["Acilis_Tarihi"])} · Kapanış: {tarih(kayit["Kapanis_Tarihi"])}</span>'
+            f'<p>{html.escape(metin)}</p></div>')
+
+
+@st.fragment
+def esleme_inceleme(t, tum):
+    """Tabloda seçilen eşleşmeyi yan yana iki kartta gösterir. Fragment: seçim yalnızca bu bölümü yeniler."""
+    st.subheader("Eşleşmeyi kendiniz görün")
+    st.caption("Tablodan bir satır seçin; iki şikayet yan yana açılır. Benzerlik, adres ve kalıp sözler "
+               "çıkarıldıktan sonra hesaplanır.")
+    # Eşit benzerlikte ayrıntılı ama tek bakışta okunan anlatımlar önce gelir
+    boy = t["Onceki_Metin"].str.len() + t["Tekrar_Metin"].str.len()
+    t = (t.assign(_boy=boy.where(boy <= 300, 0))
+         .sort_values(["Benzerlik", "_boy"], ascending=False).drop(columns="_boy").reset_index(drop=True))
+    kartlar_yeri = st.container()
+    adlar = {s: TABLO_ADLARI.get(s, s.replace("_", " ")) for s in t.columns}
+    # Anahtar listeye bağlı: ayar değişince eski seçim başka bir satırı göstermesin
+    anahtar = hashlib.md5("|".join(t["Onceki_Gorev_No"] + t["Tekrar_Gorev_No"]).encode()).hexdigest()
+    secim = st.dataframe(t.dropna(axis=1, how="all").rename(columns=adlar), hide_index=True, width="stretch",
+                         on_select="rerun", selection_mode="single-row", key=f"esleme_{anahtar}")
+    satir = t.iloc[secim.selection.rows[0] if secim.selection.rows else 0]
+    kayitlar = tum.drop_duplicates("Gorev_No").set_index("Gorev_No", drop=False)
+    bilgi = [(tr_sayi(satir["Gecen_Gun"]), "gün sonra"), (tr_sayi(satir["Benzerlik"]), "metin benzerliği (en çok 1)")]
+    if pd.notna(satir["Uzaklik_m"]):
+        bilgi.insert(1, (f"{satir['Uzaklik_m']:.0f} m", "uzakta"))
+    with kartlar_yeri:
+        st.markdown(f"**{html.escape(satir['Kategori'])}**, {html.escape(satir['Mahalle'])}")
+        st.markdown('<div class="cift">' + kayit_karti("Önceki şikayet (kapatıldı)", kayitlar.loc[satir["Onceki_Gorev_No"]])
+                    + '<div class="ara">' + "".join(f"<div><b>{d}</b>{ad}</div>" for d, ad in bilgi) + "</div>"
+                    + kayit_karti("Tekrar şikayeti", kayitlar.loc[satir["Tekrar_Gorev_No"]], "geri") + "</div>",
+                    unsafe_allow_html=True)
+
+
+@st.fragment
+def etki_simulatoru(kat, yil):
+    st.subheader("Geri dönüşler azalırsa ne kazanılır?")
+    if yil < 0.5:
+        st.info("Yıllık hesap için en az 6 aylık kapatılmış kayıt gerekir.")
+        return
+    kat = kat[kat["Tekrarlayan"] > 0].sort_values("Tekrarlayan", ascending=False)
+    a, b, c = st.columns(3)
+    secili = a.selectbox("Kategori", [*kat["Kategori"], "Tüm kategoriler"], help="En çok geri gelen kategori ilk sırada.")
+    azalma = b.slider("Geri dönüşteki azalma (%)", 0, 100, 25, 5)
+    kisi_saat = c.number_input("Bir müdahale kaç kişi-saat?", 0.5, 40.0, 2.0, 0.5,
+                               help="Varsayım: iki kişilik ekip, bir saat. Kendi değerinizi yazın.")
+    s = kat if secili == "Tüm kategoriler" else kat[kat["Kategori"] == secili]
+    e = an.etki_hesabi(s["Cozulen"].sum(), s["Tekrarlayan"].sum(), yil, azalma, kisi_saat)
+    kartlar([("Kazanılan süre, yılda", f"{tr_sayi(round(e['saat']))} kişi-saat", "vurgu"),
+             ("Önlenen ek müdahale, yılda", tr_sayi(round(e["onlenen"]))),
+             ("Bugün geri gelen çözüm, yılda", tr_sayi(round(e["yillik"])), "uyari"),
+             ("İyileşme oranı", f"%{tr_sayi(e['oran'])} → %{tr_sayi(e['yeni_oran'])}")])
+    st.caption("Bu bir tahmin değil, varsayıma dayalı hesaptır: geri gelen her çözüm bir ek müdahale sayılır. "
+               f"Yıllık değerler {tr_sayi(round(yil, 1))} yıllık kapanış kaydının ortalamasıdır.")
+
+
 def sekme_tekrar(df, tum):
     konumlu = an.koordinatli(tum)
     a, b, *c = st.columns(3 if konumlu else 2)
@@ -428,9 +507,19 @@ def sekme_tekrar(df, tum):
         return
     if konumlu:
         tekrar_haritasi(t, tum)
-    st.subheader("Eşleşen şikayetler")
-    tablo_goster(t.sort_values("Benzerlik", ascending=False).dropna(axis=1, how="all"))
+    esleme_inceleme(t, tum)
     st.download_button("Raporu indir (CSV)", an.guvenli_csv(t), "tekrar_raporu.csv", "text/csv", type="primary")
+    if kat["Tekrarlayan"].sum() > 0:
+        etki_simulatoru(kat, an.izlenen_yil(df, gun, referans))
+
+
+def turkce_mi(df):
+    """Örnek şikayetler yüklü verinin dilinde gösterilir."""
+    return df["Sikayet_Metni"].head(500).str.contains("[çğıöşüÇĞİÖŞÜ]").mean() > 0.3
+
+
+def ornek_sec(cumle):
+    st.session_state.anlatim = st.session_state.oneri_metni = cumle
 
 
 def sekme_yonlendirme(tum, kullanici_verisi):
@@ -438,8 +527,12 @@ def sekme_yonlendirme(tum, kullanici_verisi):
         st.success(st.session_state.pop("yonlendirme_mesaji"))
     st.subheader("Şikayeti yazın, yapay zekâ kategorisini ve birimini önersin")
     st.caption("Model, yüklü verideki geçmiş şikayetlerden öğrenir. Şikayeti, yüklü verinin dilinde yazın.")
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.markdown("Örnek deneyin:", width="content")
+        for ad, cumle in ORNEKLER["tr" if turkce_mi(tum) else "en"]:
+            st.button(ad, key=f"ornek_{ad}", on_click=ornek_sec, args=(cumle,))
     with st.form("oneri"):
-        metin = st.text_area("Vatandaşın anlatımı", placeholder="Örn. Sokağımızdaki lamba üç gecedir yanmıyor.")
+        metin = st.text_area("Vatandaşın anlatımı", key="anlatim", placeholder="Örn. Sokağımızdaki lamba üç gecedir yanmıyor.")
         sor = st.form_submit_button("Öneri al", type="primary")
     if sor:
         st.session_state.pop("oneri_metni", None)

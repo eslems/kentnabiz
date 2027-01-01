@@ -48,6 +48,9 @@ def test_anonimlestirme():
     assert "Ayşe" not in metin and "Yılmaz" not in metin and "532" not in metin
     assert s.at[0, "Mahalle"] == "Zafer" and s.at[0, "Kategori"] == "Temizlik ve Çöp"
     assert "[TELEFON]" in maskele("tel +90 (532) 123-45-67")
+    for no in ("2255550123", "225 555 0123", "(225) 555-0123"):
+        assert maskele(f"call {no} please") == "call [TELEFON] please"
+    assert maskele("1146 and 1200 block, 70806, 12345678901") == "1146 and 1200 block, 70806, [KIMLIK]"
 
 
 def test_acik_veri_ingilizce():
@@ -103,6 +106,16 @@ def test_plan_basarisi():
     assert an.plan_basarisi(df[df["Acilis_Tarihi"] < "2026-03-25"]) is None
 
 
+def test_etki_hesabi():
+    """Baton Rouge: 5 yılda 1.744 geri gelen çözüm, %100 azalma ve 2 kişi-saat ile yılda yaklaşık 700 kişi-saat."""
+    e = an.etki_hesabi(20920, 1744, 4.977, 100, 2)
+    assert (e["yillik"], e["saat"], e["oran"], e["yeni_oran"]) == (350, 700, 91.7, 100.0)
+    assert an.etki_hesabi(100, 20, 2, 25, 2) == {"yillik": 10, "onlenen": 2, "saat": 4, "oran": 80.0, "yeni_oran": 85.0}
+    df = pd.DataFrame({"Acilis_Tarihi": pd.to_datetime(["2024-01-01", "2026-01-01", "2026-03-01"]),
+                       "Kapanis_Tarihi": pd.to_datetime(["2024-01-02", "2026-01-02", "2026-03-02"])})
+    assert round(an.izlenen_yil(df), 1) == 2.0  # son kapanışın penceresi dolmadı, sayılmaz
+
+
 def test_arayuz_akisi():
     veri = Path(APP).parent / "data" / "kullanici_verisi.csv"
     if veri.exists():
@@ -116,6 +129,13 @@ def test_arayuz_akisi():
     at.button[0].click().run()
     assert not at.exception and len(at.tabs) == 6
     assert not [w.value for w in at.warning]
+    assert any("Önceki şikayet" in m.value and "Tekrar şikayeti" in m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Belirsiz anlatım").click().run()
+    assert not at.exception and any("emin değil" in w.value for w in at.warning)
+    next(b for b in at.button if b.label == "Yol çukuru").click().run()
+    assert not at.exception and not at.warning and any("Yol ve Kaldırım" in m.value for m in at.markdown)
+    next(s for s in at.slider if "azalma" in s.label).set_value(0).run()
+    assert not at.exception and any("0 kişi-saat" in m.value for m in at.markdown)
     at.text_area[0].input("Sokağımızdaki lamba üç gecedir yanmıyor")
     next(b for b in at.button if b.label == "Öneri al").click().run()
     assert not at.exception and any("Aydınlatma" in m.value for m in at.markdown)

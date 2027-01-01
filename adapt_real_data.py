@@ -56,6 +56,7 @@ def maskele(metin, adlar=()):
     t = str(metin)
     t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "[E-POSTA]", t)
     t = re.sub(r"(?<!\d)(?:\+?90|0)?[\s.-]*\(?5\d{2}\)?[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}(?!\d)", " [TELEFON]", t)
+    t = re.sub(r"(?<!\d)\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)", "[TELEFON]", t)  # 10 hane, ABD yazımı
     t = re.sub(r"(?<!\d)\d{11}(?!\d)", "[KIMLIK]", t)
     for ad in adlar:
         for parca in [ad, *str(ad).split()]:

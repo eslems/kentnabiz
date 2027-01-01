@@ -7,14 +7,18 @@ yerde benzer bir şikayet açılıp açılmadığına bakar ve her kategori içi
 
 ![Genel Bakış ekranı](gorseller/genel-bakis.png)
 
+![Eşleşme inceleme kartları](gorseller/eslesme-inceleme.png)
+
 ![Akıllı Yönlendirme ekranı](gorseller/akilli-yonlendirme.png)
 
 ## Özellikler
 - **Genel bakış:** kapatılan şikayetlerin ne kadarının geri geldiği, öncelikli mahalle ve kategoriler
 - **Zaman ve trend:** çözüm oranı, çözüm süresi, gün ve saat yoğunluğu, aylık trend
 - **Tekrar ve iyileşme:** geri gelen sorunlar, bölge ve kategori bazında iyileşme oranı, tekrar haritası (konum varsa), indirilebilir rapor
+- **Eşleşme inceleme:** seçilen tekrar, önceki şikayetle yan yana açılır; aradaki gün, uzaklık ve metin benzerliği görünür
+- **Etki hesabı:** geri dönüşler azalırsa yılda kaç müdahale ve kişi-saat kazanılacağını, kullanıcının varsayımıyla hesaplar
 - **Mevsimsellik ve hazırlık:** yoğun aylar, hazırlık ayı ve geçmiş aylarda sınanmış gelecek ay göstergesi
-- **Akıllı yönlendirme:** yazılan şikayetin kategorisini ve ilgili birimini önerir, daha önce kapatılmış benzer kayıtları gösterir
+- **Akıllı yönlendirme:** yazılan şikayetin kategorisini ve ilgili birimini önerir, daha önce kapatılmış benzer kayıtları gösterir; tek tıkla denenen örnek şikayetler vardır
 - **Veri yükleme:** CSV veya Excel, otomatik sütun eşleme, kişisel veri maskeleme
 
 ## Sonuçlar (Baton Rouge açık verisi, 22.767 şikayet)
@@ -76,6 +80,8 @@ Açık veri örneği: `python indir_baton_rouge.py` (Windows'ta `gercek_veri_ind
 - Tekrar: aynı kategori, aynı yer, kapanıştan sonraki N gün içinde, benzerlik >= eşik. "Aynı yer": koordinat varsa
   aynı sokakta en fazla 100 m (farklı sokakta en fazla 30 m, köşe başı); koordinat yoksa aynı mahalle ve (varsa) aynı sokak.
 - İyileşme oranı = 1 - tekrarlayan / izleme penceresi dolmuş çözüm.
+- Etki hesabı: yıllık geri gelen çözüm x azalma yüzdesi x müdahale başına kişi-saat (varsayılan 2). Tahmin değil, varsayıma
+  dayalı hesaptır.
 
 - Mevsimsellik: her ay, o yılın ortalama ayına oranlanır. Bir ay ancak ortalama oranı >= 1,25 ise ve yılların en az
   %75'inde artış tekrarlanıyorsa "mevsimsel" sayılır; en az 3 tam yıl gerekir.

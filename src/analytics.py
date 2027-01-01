@@ -272,6 +272,23 @@ def genel_iyilesme(tablo):
     return None if not toplam else round(100 * (1 - tablo["Tekrarlayan"].sum() / toplam), 1)
 
 
+def izlenen_yil(df, gun=30, referans=None):
+    """İzleme penceresi dolmuş kapanışların kapladığı süre (yıl). Yıllık hesap için kullanılır."""
+    referans = referans or df[["Acilis_Tarihi", "Kapanis_Tarihi"]].max().max()
+    k = df.loc[df["Acilis_Tarihi"].notna(), "Kapanis_Tarihi"].dropna()
+    k = k[k + pd.Timedelta(days=gun) <= referans]
+    return 0.0 if k.empty else (k.max() - k.min()).days / 365.25
+
+
+def etki_hesabi(cozulen, tekrarlayan, yil, azalma, kisi_saat):
+    """Geri gelen çözümler %azalma kadar azalsa yılda ne kazanılır? Her geri gelişi bir ek müdahale sayar."""
+    onlenen = tekrarlayan * azalma / 100
+    yilda = round(onlenen / yil)  # ekrandaki çarpım tutsun diye önce yuvarlanır
+    return {"yillik": round(tekrarlayan / yil), "onlenen": yilda, "saat": yilda * kisi_saat,
+            "oran": round(100 * (1 - tekrarlayan / cozulen), 1),
+            "yeni_oran": round(100 * (1 - (tekrarlayan - onlenen) / cozulen), 1)}
+
+
 # ---------- KPI, trend, hazırlık ----------
 def kpi(df):
     sure = df["Cozum_Suresi_Saat"].dropna()
