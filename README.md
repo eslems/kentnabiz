@@ -1,5 +1,7 @@
 # KentNabız
 
+**Canlı uygulama:** https://kentnabiz.streamlit.app (demo girişi: `admin` / `kentnabiz2026`)
+
 Belediye şikayetlerini analiz eden ve **kapatılan bir sorunun gerçekten çözülüp çözülmediğini** ölçen web uygulaması.
 
 Belediyeler başarıyı kapatılan şikayet oranıyla ölçer. KentNabız, kapatılan bir şikayetten sonraki 30 gün içinde aynı
